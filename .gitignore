@@ -1,11 +1,15 @@
 HELP.md
 target/
+
+### Secrets ###
+.env
 .mvn/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .gitattributes
 mvnw
 mvnw.cmd
+DevSecOps Transition Plan Dec 2026 to Mar 2027.md
 
 ### STS ###
 .apt_generated
