@@ -29,7 +29,20 @@ public class User {
     /**
      * Default constructor.
      */
-    protected User() {
+    public User() {
+        createdAt = Instant.now();
+    }
+
+
+    /**
+     * Constructor.
+     *
+     * @param username username of the user.
+     * @param passwordHash password hash of the user.
+     */
+    public User(String username, String passwordHash) {
+        this.username = username;
+        this.passwordHash = passwordHash;
         createdAt = Instant.now();
     }
 

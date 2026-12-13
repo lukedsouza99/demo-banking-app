@@ -27,7 +27,19 @@ public class Account {
     /**
      * Default constructor.
      */
-    protected Account() {}
+    public Account() {}
+
+
+    /**
+     * Constructor.
+     *
+     * @param balance balance of the new account.
+     * @param owner owner of the new account.
+     */
+    public Account(BigDecimal balance, User owner) {
+        this.balance = balance;
+        this.owner = owner;
+    }
 
 
     /**

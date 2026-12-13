@@ -35,8 +35,19 @@ public class Transaction {
     /**
      * Default constructor.
      */
-    protected Transaction() {
+    public Transaction() {
         createdAt = Instant.now();
+    }
+
+
+    /**
+     * Constructor.
+     */
+    public Transaction(BigDecimal amount, Account fromAccount, Account toAccount) {
+        createdAt = Instant.now();
+        this.amount = amount;
+        this.fromAccount = fromAccount;
+        this.toAccount = toAccount;
     }
 
 

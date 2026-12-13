@@ -15,4 +15,10 @@ public interface UserAccessor extends JpaRepository<User, Long> {
      * @return the user with the given username if present.
      */
     Optional<User> findByUsername(String username);
+
+
+    /**
+     * @return whether a user with the given username exists.
+     */
+    boolean existsByUsername(String username);
 }
