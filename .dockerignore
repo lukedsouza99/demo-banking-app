@@ -1,0 +1,12 @@
+.env
+.env*
+.git
+target/
+.idea/
+.claude/
+HELP.md
+LEARNINGS.md
+README.md
+DevSecOps Transition Plan Dec 2026 to Mar 2027.md
+Dockerfile*
+docker-compose.yml
