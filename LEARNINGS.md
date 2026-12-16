@@ -53,3 +53,45 @@ lock on another user's account. Checking ownership first would avoid that.
   with a `V2__` migration indexing `accounts.owner_id`.
 - Check ownership before taking row locks in transfers.
 - Handle the concurrent duplicate-registration race (currently caught as a 409 by the constraint handler).
+
+
+## Week 2: Containerising the app securely
+
+### What I built
+A multi-stage `Dockerfile` that builds the jar in a Maven + JDK 21 stage and ships only a JRE and the
+jar. The image runs as a non-root user and its base images are pinned by digest. An `app` service in
+`docker-compose.yml` runs it alongside Postgres. I also built an image with Spring Boot buildpacks to compare.
+
+| Image | Size | Runs as | Has a shell and tools |
+|---|---|---|---|
+| Single-stage (`Dockerfile.naive`) | 759 MB | root | yes |
+| Multi-stage `Dockerfile` | 378 MB | `app` (non-root) | yes |
+| Buildpack (`spring-boot:build-image`) | 300 MB | UID 1002 (non-root) | no (tiny stack) |
+
+- **Multi-stage.** Only the last stage is shipped, so Maven, the JDK, the dependency cache and my source
+  never reach the final image. That halves the size and means fewer packages to attack or be flagged by
+  scanners. Copying `pom.xml` and running `dependency:go-offline` before copying `src` lets Docker reuse
+  the dependency layer when only code changes.
+- **Non-root.** A container process runs as root by default. I create a system user and group with
+  `useradd --system` and a `nologin` shell, then switch with `USER app` after the root-only steps.
+  `docker exec banking-app whoami` prints `app`, and the process is PID 1. The jar stays owned by root, so
+  a compromised app can read it but not overwrite its own code.
+- **`.dockerignore`.** The build context is everything Docker is sent, so I exclude `.env*`, `.git`,
+  `target/`, IDE folders and notes. I proved the risk first: `COPY . .` in the naive Dockerfile baked my
+  real `.env` into an image layer, readable with `docker run --entrypoint cat`. Deleting a file in a later
+  layer would not remove it from the earlier one.
+- **Pinned base images.** `latest` and even `21-jre` are moving tags, so builds change silently and a
+  compromised tag would be pulled automatically. I pin `tag@sha256:<digest>` using the top-level image
+  index digest (from `docker buildx imagetools inspect`), which works on any CPU architecture. The
+  trade-off is that pinned images get no patches by themselves, so they must be bumped deliberately
+  (Dependabot can open those pull requests).
+- **Networking and config.** Inside a container `localhost` is the container itself, so the app reaches
+  Postgres at `postgres:5432` by Compose service name. The datasource settings are passed as
+  `SPRING_DATASOURCE_*` environment variables, which override `application.properties` through Spring's
+  relaxed binding. The `.env` file stays out of the image, and only the values reach the running container.
+- **Buildpacks.** `./mvnw spring-boot:build-image` produced a smaller image with no Dockerfile and a
+  non-root user by default. It uses a "tiny" run image with no shell, `id` or `ls`, so there is far less
+  for an attacker to use, but `docker exec` debugging is not possible. I check its user with
+  `docker inspect --format "{{.Config.User}}"` instead. The first build was slow because it downloads the
+  builder and buildpack layers.
+
