@@ -22,3 +22,19 @@ jobs:
           cache: maven
       - name: verify
         run: mvn -B verify
+
+  docker-build:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: setup-buildx
+        uses: docker/setup-buildx-action@v4
+      - name: build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
