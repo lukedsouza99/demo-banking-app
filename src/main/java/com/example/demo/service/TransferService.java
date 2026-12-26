@@ -35,7 +35,7 @@ public class TransferService {
      */
     @Transactional
     public TransferResponse transfer(TransferRequest request, String username) {
-        if (request.toAccountId().equals(request.fromAccountId())) {
+        if (!request.toAccountId().equals(request.fromAccountId())) {
             throw new InvalidTransferException("Cannot transfer between the same account.");
         }
         Account account1 = accountAccessor.findByIdForUpdate(Math.min(request.fromAccountId(), request.toAccountId())).orElseThrow(() -> new AccountNotFoundException("Account doesn't exist"));
