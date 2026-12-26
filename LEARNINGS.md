@@ -95,3 +95,48 @@ jar. The image runs as a non-root user and its base images are pinned by digest.
   `docker inspect --format "{{.Config.User}}"` instead. The first build was slow because it downloads the
   builder and buildpack layers.
 
+
+## Week 3: CI pipeline with GitHub Actions
+
+### What I built
+A workflow, `.github/workflows/ci.yml`, that runs on every pull request and on every push to `main`.
+It has two jobs. `build-test` checks out the code, sets up Temurin 21 and runs `mvn -B verify`
+(build plus tests on H2, so no Postgres or `.env` is needed). `docker-build` runs only after
+`build-test` passes and builds the image with Buildx without pushing it. Branch protection on `main`
+requires both checks to pass before a pull request can merge. I proved it with a deliberately broken
+test on a throwaway branch: the check went red and the merge button was blocked.
+
+| Run | `build-test` | `docker-build` |
+|---|---|---|
+| First (cold cache) | 34s | 3m 45s |
+| Re-run (cache restored) | 27s | 47s |
+
+- **Triggers.** `push` is limited to `main` and `pull_request` is not. Otherwise a pull request branch
+  would run twice, once for the push and once for the PR. Pushes to `main` after a merge still run.
+- **Two different caches.** `setup-java` with `cache: maven` stores `~/.m2` on the runner, keyed on a
+  hash of `pom.xml`. The Docker build runs in BuildKit's own isolated filesystem and can't see that
+  directory, so it needs layer caching instead (`cache-from/cache-to: type=gha` plus
+  `docker/setup-buildx-action`). The saving comes mostly from the `dependency:go-offline` layer, which
+  is reused only while `pom.xml` is unchanged.
+- **`needs: build-test`.** There's no point packaging an app whose tests fail, and it saves runner
+  minutes. The cost is a longer pipeline because the jobs run one after the other. They're independent
+  in what they check, because the Dockerfile skips tests, so running them in parallel would also work.
+- **Minimal permissions.** A top-level `permissions: contents: read` means a compromised step can't
+  write to the repository with the workflow token.
+- **Tests only run in CI.** The Dockerfile uses `-DskipTests` on purpose, so the pipeline is the only
+  place the tests are enforced.
+
+### Security decisions worth remembering
+- **Actions are pinned to full commit SHAs, not tags.** A tag like `@v4` can be moved to different code
+  by whoever controls the action's repo (or an attacker who compromises it), and my next run would
+  execute it. A 40-character commit SHA can't be moved. This is the same idea as the base image digests
+  from Week 2, with the same trade-off: nothing updates by itself, so bumps are deliberate (Dependabot
+  can open them in Week 6). Each pin has a `# vX.Y.Z` comment so I know which release it is.
+
+### To revisit
+- Add `persist-credentials: false` to the checkout steps and `timeout-minutes` to each job.
+- Trivy scan of the built image in CI (Week 7), and pushing the image with short-lived OIDC
+  credentials rather than stored keys (Week 11).
+- Note for the interview: "How would you secure a CI/CD pipeline?" Pinned actions, least-privilege
+  tokens, required checks on `main`, and no secrets on forked pull requests.
+
