@@ -140,3 +140,34 @@ test on a throwaway branch: the check went red and the merge button was blocked.
 - Note for the interview: "How would you secure a CI/CD pipeline?" Pinned actions, least-privilege
   tokens, required checks on `main`, and no secrets on forked pull requests.
 
+## Week 4: OWASP Top 10
+
+### A01: Broken Access Control
+**Relevance in my app**:  if GET /accounts/{id} used findById(id) instead of findByIdAndOwnerUsername, any logged-in user could read any account by changing the number.
+
+### A02: Security Misconfiguration
+**Relevance in my app**:  In docker-compose.yml, "5432:5432" exposes Postgres on all of the machine's network interfaces, not only to the user. "127.0.0.1:5432:5432" would limit it.
+
+### A03: Software Supply Chain Failures
+**Relevance in my app**:  Choosing specific hashes in the steps of the ci.yml limits the chance of a new version with a security issue being automatically taken up. We should monitor each of the hashes to ensure no security concerns are found and raised.
+
+### A04: Cryptographic Failures
+**Relevance in my app**:  If the password was stored as a plain text this would be a possible security concern in case the data ever got breached.
+
+### A05: Injection
+**Relevance in my app**:  if the accessors used something like HQL it could be possible for the user to enter a query as their username by concatenating the user's input to a query. findByIdForUpdate uses JPQL safely, because :id is a bound parameter.
+
+### A06: Insecure Design
+**Relevance in my app**:  If we hadn't considered not storing the password as a plain text before starting the work then that would've led to a security concern.
+
+### A07: Authentication Failure
+**Relevance in my app**:  This is an area we could improve in the app, by enforcing MFA or checking new accounts don't use already breached credentials.
+
+### A08: Software or Data Integrity Failures
+**Relevance in my app**:  The DTO records allow only the listed fields to be set so users cannot add anything else to their requests.
+
+### A09: Security Logging and Alerting Failures
+**Relevance in my app**:  This is another area we could improve in the app. More logging should be added on login and failed login attempts, as well as transactions as this will allow monitoring of any unusual activity.
+
+### A10: Mishandling of Exception Conditions
+**Relevance in my app**: The use of @Transactional rolls back any incomplete transfers, and GlobalExceptionHandler hides stack traces and SQL.
