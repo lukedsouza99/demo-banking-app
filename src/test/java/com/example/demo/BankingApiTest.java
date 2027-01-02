@@ -262,6 +262,79 @@ public class BankingApiTest {
     }
 
 
+    // ---------------------------------------------------------------- transaction search
+
+    @Test
+    void searchMatchesDescriptionsIgnoringCase() throws Exception {
+        register("alice").andExpect(status().isCreated());
+        register("bob").andExpect(status().isCreated());
+        Long from = accountIdOf("alice");
+        Long to = accountIdOf("bob");
+        fund(from, "100.00");
+        transfer("alice", from, to, "10.00", "Rent").andExpect(status().isCreated());
+        transfer("alice", from, to, "5.00", "Food").andExpect(status().isCreated());
+
+        search("alice", "rENT")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].description").value("Rent"));
+    }
+
+
+    @Test
+    void searchAlsoFiltersIncomingTransfers() throws Exception {
+        register("alice").andExpect(status().isCreated());
+        register("bob").andExpect(status().isCreated());
+        Long alicesAccount = accountIdOf("alice");
+        Long bobsAccount = accountIdOf("bob");
+        fund(bobsAccount, "100.00");
+        transfer("bob", bobsAccount, alicesAccount, "10.00", "Gift").andExpect(status().isCreated());
+
+        search("alice", "rent")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        search("alice", "gift")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+
+    /**
+     * Access control regression test: a search must never return other users' transactions.
+     */
+    @Test
+    void searchDoesNotReturnOtherUsersTransactions() throws Exception {
+        register("alice").andExpect(status().isCreated());
+        register("bob").andExpect(status().isCreated());
+        register("carol").andExpect(status().isCreated());
+        Long from = accountIdOf("alice");
+        fund(from, "100.00");
+        transfer("alice", from, accountIdOf("bob"), "10.00", "Rent").andExpect(status().isCreated());
+
+        search("carol", "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+
+    /**
+     * SQL injection regression test: quotes in the search text must be treated as text, not as SQL.
+     */
+    @Test
+    void searchTreatsSqlInTheSearchTextAsPlainText() throws Exception {
+        register("alice").andExpect(status().isCreated());
+        register("bob").andExpect(status().isCreated());
+        register("carol").andExpect(status().isCreated());
+        Long from = accountIdOf("alice");
+        fund(from, "100.00");
+        transfer("alice", from, accountIdOf("bob"), "10.00", "Rent").andExpect(status().isCreated());
+
+        search("carol", "' OR '1'='1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -277,16 +350,35 @@ public class BankingApiTest {
 
 
     /**
-     * Sends a transfer request authenticated as the given user.
+     * Sends a transfer request with no description, authenticated as the given user.
      */
     private org.springframework.test.web.servlet.ResultActions transfer(String asUser, Long from, Long to, String amount)
             throws Exception {
+        return transfer(asUser, from, to, amount, "");
+    }
+
+
+    /**
+     * Sends a transfer request authenticated as the given user.
+     */
+    private org.springframework.test.web.servlet.ResultActions transfer(String asUser, Long from, Long to, String amount,
+            String description) throws Exception {
         return mockMvc.perform(post("/transfers")
                 .with(httpBasic(asUser, PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"fromAccountId": %d, "toAccountId": %d, "amount": %s}
-                        """.formatted(from, to, amount)));
+                        {"fromAccountId": %d, "toAccountId": %d, "amount": %s, "description": "%s"}
+                        """.formatted(from, to, amount, description)));
+    }
+
+
+    /**
+     * Searches the user's transactions by description.
+     */
+    private org.springframework.test.web.servlet.ResultActions search(String asUser, String text) throws Exception {
+        return mockMvc.perform(get("/transactions")
+                .param("search", text)
+                .with(httpBasic(asUser, PASSWORD)));
     }
 
 

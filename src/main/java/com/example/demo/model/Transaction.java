@@ -31,6 +31,9 @@ public class Transaction {
     @JoinColumn(name = "to_account_id")
     private Account toAccount;
 
+    @Column(name = "description", nullable = false)
+    private String description;
+
 
     /**
      * Default constructor.
@@ -43,11 +46,12 @@ public class Transaction {
     /**
      * Constructor.
      */
-    public Transaction(BigDecimal amount, Account fromAccount, Account toAccount) {
+    public Transaction(BigDecimal amount, Account fromAccount, Account toAccount, String description) {
         createdAt = Instant.now();
         this.amount = amount;
         this.fromAccount = fromAccount;
         this.toAccount = toAccount;
+        this.description = description;
     }
 
 
@@ -128,5 +132,21 @@ public class Transaction {
      */
     public void setToAccount(Account toAccount) {
         this.toAccount = toAccount;
+    }
+
+
+    /**
+     * @return the description of the transaction.
+     */
+    public String getDescription() {
+        return this.description;
+    }
+
+
+    /**
+     * @see Transaction#getDescription().
+     */
+    public void setDescription(String description) {
+        this.description = description;
     }
 }
