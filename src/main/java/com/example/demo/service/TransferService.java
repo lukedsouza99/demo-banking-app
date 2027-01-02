@@ -60,7 +60,7 @@ public class TransferService {
         }
         fromAccount.setBalance(fromAccount.getBalance().subtract(request.amount()));
         toAccount.setBalance(toAccount.getBalance().add(request.amount()));
-        Transaction transaction = transactionAccessor.save(new Transaction(request.amount(), fromAccount, toAccount));
-        return new TransferResponse(transaction.getId(), fromAccount.getId(), toAccount.getId(), request.amount(), transaction.getCreatedAt());
+        Transaction transaction = transactionAccessor.save(new Transaction(request.amount(), fromAccount, toAccount, request.description()));
+        return new TransferResponse(transaction.getId(), fromAccount.getId(), toAccount.getId(), request.amount(), transaction.getCreatedAt(), transaction.getDescription());
     }
 }
